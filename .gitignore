@@ -54,3 +54,6 @@ Thumbs.db
 .env.local
 # Pre-migration Replit originals (local reference only)
 .original-replit/
+
+# Vercel CLI project link
+.vercel
