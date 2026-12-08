@@ -14,9 +14,10 @@ import { useHashLocation } from 'wouter/use-hash-location';
 import { useAudioPlayer } from '@/hooks/use-audio-player';
 import { useYouTubePlayer } from '@/hooks/use-youtube-player';
 import { clearAudio, deleteAudio, formatBytes, maxAudioBytes, putAudio, validateAudioFile } from '@/lib/audio-store';
+import { categories, categoryColors, type Category } from '@/lib/categories';
 import { getYouTubeVideoId } from '@/lib/youtube';
+import { Landing } from '@/pages/landing';
 
-type Category = 'Vocal' | 'Drums' | 'Bass' | 'Guitar' | 'Instruments' | 'Arrangement' | 'Mix' | 'Mood' | 'Other';
 type Project = { id: string; title: string; artist: string; description: string; references: Reference[]; createdAt: string; updatedAt: string };
 /** `audio` describes an uploaded file; the file itself is stored in IndexedDB under the reference id. */
 type AudioMeta = { name: string; size: number; type: string };
@@ -28,11 +29,6 @@ type Notice = (message: string, tone?: 'success' | 'error') => void;
 type ConfirmRequest = { title: string; message: string; confirmLabel: string; onConfirm: () => void };
 const ConfirmContext = createContext<(request: ConfirmRequest) => void>(() => undefined);
 const useConfirm = () => useContext(ConfirmContext);
-const categories: Category[] = ['Vocal', 'Drums', 'Bass', 'Guitar', 'Instruments', 'Arrangement', 'Mix', 'Mood', 'Other'];
-const categoryColors: Record<Category, string> = {
-  Vocal: '#f06595', Drums: '#ff922b', Bass: '#9775fa', Guitar: '#fcc419', Instruments: '#20c997',
-  Arrangement: '#4dabf7', Mix: '#94d82d', Mood: '#e599f7', Other: '#adb5bd',
-};
 const storageKey = 'refmap-projects-v1';
 const audioAccept = 'audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.webm,.aif,.aiff';
 
@@ -167,7 +163,8 @@ function App() {
             <RoutedErrorBoundary>
               <Switch>
                 {/* Render children, not inline `component` arrows: a new component type each App render would remount the page and reset its state. */}
-                <Route path="/"><Dashboard projects={projects} setProjects={setProjects} notify={notify} /></Route>
+                <Route path="/"><Landing /></Route>
+                <Route path="/projects"><Dashboard projects={projects} setProjects={setProjects} notify={notify} /></Route>
                 <Route path="/projects/:projectId/references/:referenceId">{({ referenceId }) => <ReferencePlayer key={referenceId} projects={projects} setProjects={setProjects} notify={notify} />}</Route>
                 <Route path="/projects/:projectId/brief"><Brief projects={projects} notify={notify} /></Route>
                 <Route path="/projects/:projectId">{({ projectId }) => <Workspace key={projectId} projects={projects} setProjects={setProjects} notify={notify} />}</Route>
@@ -207,15 +204,16 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
 
 function Shell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  const onProjects = location === '/' || location.startsWith('/projects');
+  const onProjects = location.startsWith('/projects');
   return (
     <div className="app">
       <header className="topbar">
         <Link href="/" className="brand" data-testid="link-brand"><BrandMark /> RefMap</Link>
         <nav className="topnav" aria-label="Main navigation">
-          <Link href="/" className={onProjects ? 'active' : ''} data-testid="link-nav-projects">Projects</Link>
+          <Link href="/projects" className={onProjects ? 'active' : ''} data-testid="link-nav-projects">Projects</Link>
           <Link href="/settings" className={location === '/settings' ? 'active' : ''} data-testid="link-nav-settings">Settings</Link>
         </nav>
+        {location === '/' && <Link href="/projects" className="button button-primary topbar-cta" data-testid="link-topbar-get-started">Get started</Link>}
       </header>
       <main className="main">{children}</main>
     </div>
@@ -394,7 +392,7 @@ function Workspace({ projects, setProjects, notify }: { projects: Project[]; set
   const [modal, setModal] = useState<'reference' | 'editReference' | 'edit' | null>(null);
   const [editingReference, setEditingReference] = useState<Reference | undefined>();
   const confirm = useConfirm();
-  if (!project) return <Missing title="Project not found" back="/" />;
+  if (!project) return <Missing title="Project not found" back="/projects" />;
   // Functional updates by id, because saving an uploaded file is async and `project` may be stale afterwards.
   const updateReferences = (change: (references: Reference[]) => Reference[]) => setProjects((items) => items.map((item) => item.id === project.id ? { ...item, references: change(item.references), updatedAt: now() } : item));
   const addReference = async (data: ReferenceInput, file: File | null) => {
@@ -433,7 +431,7 @@ function Workspace({ projects, setProjects, notify }: { projects: Project[]; set
   const addButton = <button className="button button-primary" onClick={() => setModal('reference')} data-testid="button-add-reference"><Plus size={15} /> Add reference</button>;
   return (
     <div className="page">
-      <Breadcrumbs items={[{ label: 'Projects', href: '/' }, { label: project.title }]} />
+      <Breadcrumbs items={[{ label: 'Projects', href: '/projects' }, { label: project.title }]} />
       <PageHeader
         title={project.title}
         meta={<>{project.artist || 'No artist'} · {plural(project.references.length, 'reference')} · {plural(markerCount(project), 'marker')}</>}
@@ -590,7 +588,7 @@ function ReferencePlayer({ projects, setProjects, notify }: { projects: Project[
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  if (!project || !reference) return <Missing title="Reference not found" back={project ? `/projects/${project.id}` : '/'} />;
+  if (!project || !reference) return <Missing title="Reference not found" back={project ? `/projects/${project.id}` : '/projects'} />;
   const updateReference = (change: (reference: Reference) => Reference) => setProjects((items) => items.map((item) => item.id === project.id ? { ...item, references: item.references.map((ref) => ref.id === reference.id ? change(ref) : ref), updatedAt: now() } : item));
   const saveMarker = (data: Omit<Marker, 'id' | 'createdAt'>) => {
     const current = typeof modal === 'object' ? modal : undefined;
@@ -619,7 +617,7 @@ function ReferencePlayer({ projects, setProjects, notify }: { projects: Project[
 
   return (
     <div className="page">
-      <Breadcrumbs items={[{ label: 'Projects', href: '/' }, { label: project.title, href: `/projects/${project.id}` }, { label: reference.title }]} />
+      <Breadcrumbs items={[{ label: 'Projects', href: '/projects' }, { label: project.title, href: `/projects/${project.id}` }, { label: reference.title }]} />
       <div className={`player-top ${kind === 'youtube' ? 'has-video' : ''}`}>
         <div className="player-media">
           {kind === 'youtube' ? <div className="video-frame" ref={video.containerRef} data-testid="player-youtube" /> : <Cover reference={reference} size="large" />}
@@ -704,7 +702,7 @@ function Brief({ projects, notify }: { projects: Project[]; notify: Notice }) {
   const { projectId } = useParams<{ projectId: string }>();
   const project = projects.find((item) => item.id === projectId);
   const [, setLocation] = useLocation();
-  if (!project) return <Missing title="Project not found" back="/" />;
+  if (!project) return <Missing title="Project not found" back="/projects" />;
   const tracks = project.references.map((reference) => ({ reference, markers: reference.markers.slice().sort((a, b) => a.timestamp - b.timestamp) })).filter(({ markers }) => markers.length);
   const total = markerCount(project);
   const briefText = [
@@ -728,7 +726,7 @@ function Brief({ projects, notify }: { projects: Project[]; notify: Notice }) {
   };
   return (
     <div className="page">
-      <Breadcrumbs items={[{ label: 'Projects', href: '/' }, { label: project.title, href: `/projects/${project.id}` }, { label: 'Creative brief' }]} />
+      <Breadcrumbs items={[{ label: 'Projects', href: '/projects' }, { label: project.title, href: `/projects/${project.id}` }, { label: 'Creative brief' }]} />
       <PageHeader
         title="Creative brief"
         meta={<>{project.title}{project.artist ? ` · ${project.artist}` : ''} · {plural(total, 'marker')} · Edited {formatDate(project.updatedAt)}</>}

@@ -8,6 +8,7 @@ It is a static, single-page web app: no backend, no login, no database. Demo dat
 
 ## Features
 
+- **Home:** a landing page that explains RefMap; Get started opens Projects (`#/projects`)
 - **Projects:** create, edit, delete
 - **References:** add, edit, delete. Choose a source: a YouTube link (plays in an embedded player) or an uploaded audio file (MP3, WAV, M4A, OGG, FLAC; up to 150 MB) with a waveform. Other links open in a new tab.
 - **Markers:** capture the current playback time, pick a category, and note "What I like" and "How I'll use it". Markers appear as colour-coded pins on the timeline; click a pin or a marker's time to jump there. Shortcuts: Space (play/pause), M (add marker), ←/→ (seek 5 s).
@@ -49,6 +50,12 @@ pnpm build     # typecheck, then build to artifacts/refmap/dist/public
 pnpm preview   # serve the built files locally
 ```
 
+### Vercel
+
+`vercel.json` at the repository root sets the build command (`pnpm build`) and the output directory (`artifacts/refmap/dist/public`). Keep the project's Root Directory at the repository root, and add the environment variable `ENABLE_EXPERIMENTAL_COREPACK=1` so Vercel installs with the pnpm version pinned in `package.json` (pnpm 9 cannot install this workspace). No rewrites are needed because routes live in the URL hash.
+
+### Other static hosts
+
 Upload the contents of `artifacts/refmap/dist/public/` to any static host, such as GitHub Pages or Netlify. No rewrite rules are needed: assets use relative paths and routing uses the URL hash, so the app also works from a sub-path like `https://<user>.github.io/<repo>/`.
 
 ## Project structure
@@ -59,6 +66,8 @@ artifacts/refmap/
   src/main.tsx                  entry point
   src/App.tsx                   views, data model, demo data, local storage
   src/index.css                 visual design and responsive layout
+  src/pages/landing.tsx         home / landing page
+  src/lib/categories.ts         marker categories and colours
   src/components/timeline.tsx   seekable timeline: waveform, marker pins, playhead, keyboard control
   src/lib/youtube.ts            YouTube link parsing and IFrame API loader
   src/lib/audio-store.ts        IndexedDB storage and validation for uploaded audio
